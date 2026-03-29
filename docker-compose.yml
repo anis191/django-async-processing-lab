@@ -1,0 +1,76 @@
+services:
+
+  redis:
+    image: redis:8.2-bookworm
+    # image: redis/redis-stack:latest
+    container_name: redis_server
+    command: >
+      sh -c "
+        cp /usr/local/etc/redis/redis.conf /tmp/redis.conf &&
+        sed -i 's|YOUR_SECURE_REDIS_PASSWORD_HERE|${REDIS_PASSWORD}|g' /tmp/redis.conf &&
+        redis-server /tmp/redis.conf
+      "
+    # command: redis-server /usr/local/etc/redis/redis.conf
+    ports:
+      - "6379:6379"
+    env_file:
+      - .env
+    volumes:
+      - ./redis/redis.conf:/usr/local/etc/redis/redis.conf
+      - redis_data:/data
+    restart: always
+  
+  django_project:
+    container_name: django_server
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: async-django
+    volumes:
+      - .:/django-async-lab
+      - /django-async-lab/.venv
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    depends_on:
+      - redis
+    command: >
+      bash -c "
+      uv run manage.py makemigrations &&
+      uv run manage.py migrate &&
+      uv run manage.py runserver 0.0.0.0:8000
+      "
+    restart: always
+  
+  celery_worker:
+    container_name: celery_server
+    image: async-django
+    env_file:
+      - .env
+    command: uv run celery -A async_django worker -l info
+    depends_on:
+      - redis
+      - django_project
+    volumes:
+      - .:/django-async-lab
+      - /django-async-lab/.venv
+    restart: unless-stopped
+  
+  celery_beat:
+    container_name: celery_beat_server
+    image: async-django
+    env_file:
+      - .env
+    command: uv run celery -A async_django beat -l info
+    depends_on:
+      - redis
+      - django_project
+    volumes:
+      - .:/django-async-lab
+      - /django-async-lab/.venv
+    restart: unless-stopped
+
+
+volumes:
+  redis_data:
