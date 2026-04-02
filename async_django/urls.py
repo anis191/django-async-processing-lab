@@ -16,7 +16,13 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path
+from core.views import *
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('demo/', email_demo, name='email-demo'),
+    # path('tasks/', trigger_tasks, name='trigger-tasks'),
+    path('email-sync/', send_email_sync, name='email-sync'),
+    path('email-async/', send_email_async, name='email-async'),
+    path('task-status/<str:task_id>/', task_status, name='task-status'),
 ]
